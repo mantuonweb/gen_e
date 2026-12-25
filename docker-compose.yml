@@ -16,6 +16,7 @@ services:
       KEYCLOAK_CLIENT_ID: semantic-search-api
       OTEL_SERVICE_NAME: api-gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_LOGS_EXPORTER: otlp
       CONSUL_HTTP_ADDR: http://consul:8500
       RATE_LIMIT_POINTS: ${RATE_LIMIT_POINTS:-60}
       RATE_LIMIT_DURATION_SECONDS: ${RATE_LIMIT_DURATION_SECONDS:-60}

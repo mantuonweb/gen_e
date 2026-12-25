@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, OnModuleInit, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Logger, NotFoundException, OnModuleInit, Param, Post, Put } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { database, embedMany, vectorLiteral } from '../../../libs/common/src/search';
@@ -10,6 +10,8 @@ const CHUNK_OVERLAP = 160;
 
 @Controller()
 export class IngestController implements OnModuleInit {
+  private readonly logger = new Logger(IngestController.name);
+
   async onModuleInit(): Promise<void> {
     await database().query(`
       CREATE TABLE IF NOT EXISTS document_chunks (
@@ -86,6 +88,14 @@ export class IngestController implements OnModuleInit {
           await client.query('COMMIT');
         });
         span.setAttribute('document.id', id);
+        this.logger.log(JSON.stringify({
+          event: 'document.indexed',
+          operation: 'create',
+          documentId: id,
+          contentCharacters: content.length,
+          metadataKeyCount: Object.keys(metadata).length,
+          chunkCount: chunks.length,
+        }));
         return { id, status: 'indexed', chunks: chunks.length };
       } catch (error) {
         await client.query('ROLLBACK');
@@ -122,6 +132,14 @@ export class IngestController implements OnModuleInit {
           await this.insertChunks(client, id, chunks, metadata, embeddings);
           await client.query('COMMIT');
         });
+        this.logger.log(JSON.stringify({
+          event: 'document.indexed',
+          operation: 'update',
+          documentId: id,
+          contentCharacters: content.length,
+          metadataKeyCount: Object.keys(input.metadata ?? {}).length,
+          chunkCount: chunks.length,
+        }));
         return { id, status: 'updated', chunks: chunks.length };
       } catch (error) {
         await client.query('ROLLBACK');

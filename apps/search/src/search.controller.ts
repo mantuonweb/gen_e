@@ -63,6 +63,7 @@ export class SearchController {
         if (cached) {
           const response = { ...JSON.parse(cached), cached: true } as RankedResponse & { cached: boolean };
           this.setRankingAttributes(span, response, true);
+          this.logSearchSummary(response, true, relevantIds?.length ?? 0);
           return response;
         }
         const vector = vectorLiteral(await embed(q));
@@ -106,6 +107,7 @@ export class SearchController {
           grounded.length,
         );
         this.setRankingAttributes(span, ranked, false);
+        this.logSearchSummary(ranked, false, relevantIds?.length ?? 0);
         await withSpan('search.cache.store', { 'search.result_count': ranked.results?.length ?? 0 }, () => redis.set(key, JSON.stringify(ranked), 'EX', 300));
         return { ...ranked, cached: false };
       } catch (error) {
@@ -128,6 +130,17 @@ export class SearchController {
       span.setAttribute('search.evaluation.relevant_count', response.evaluation.relevantCount);
       span.setAttribute('search.evaluation.evaluated_count', response.evaluation.evaluatedCount);
     }
+  }
+
+  private logSearchSummary(response: RankedResponse, cached: boolean, relevantIdCount: number): void {
+    this.logger.log(JSON.stringify({
+      event: 'search.completed',
+      cached,
+      resultCount: response.results?.length ?? 0,
+      relevantIdCount,
+      evaluation: response.evaluation ?? null,
+      top: (response.results ?? []).map(({ id, rrf }, index) => ({ rank: index + 1, id, ...rrf })),
+    }));
   }
 
   private async postJson<T>(
