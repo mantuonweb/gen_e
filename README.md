@@ -35,6 +35,8 @@ docker compose up --build -d
 
 Open the Angular UI at `http://localhost:4200`. Check startup with `docker compose ps` and `docker compose logs -f api-gateway`. The initial local-only Grafana and Keycloak credentials are `admin` / `admin`; change them before exposing the stack beyond localhost.
 
+See [Local observability: Tempo, Loki, and Prometheus](docs/observability.md) for Grafana Explore queries, telemetry flow, health checks, and configuration references.
+
 ## Try it
 
 ```sh
@@ -91,7 +93,7 @@ When running services directly on the host, set `DATABASE_URL`, `REDIS_URL`, `OP
 - All backend services, including the API gateway, are NestJS apps; the browser UI is Angular. Consul registers the gateway and backend services, and gateway/search resolve downstream addresses through Consul with environment URL fallbacks.
 - Opossum is used for downstream circuit breaking, not request rate limiting. The NestJS gateway applies a Redis-backed per-client limit (default 60 requests per 60 seconds, configurable with `RATE_LIMIT_POINTS` and `RATE_LIMIT_DURATION_SECONDS`); requests over quota return HTTP 429 with `Retry-After`. Health checks are exempt.
 - Keycloak issues OAuth/OIDC tokens; the separate NestJS `auth` microservice validates bearer tokens against Keycloak JWKS, and the gateway guard enforces validation on API routes. The Angular client uses Keycloak Authorization Code + PKCE. Health is public; the auth validation endpoint is internal-only in Compose.
-- OpenTelemetry Collector pipelines are provisioned for OTLP traces, metrics, and logs. Add the NestJS OpenTelemetry SDK bootstrap/instrumentation and structured log export before relying on application telemetry; the Collector and Grafana data sources alone do not instrument services.
+- Backend NestJS services export OpenTelemetry traces, structured logs, and metrics to the Collector. Search evaluation metrics (P@5, R@5, MRR, and RRF score distributions) are available in Prometheus as well as trace attributes and Loki logs. See [docs/observability.md](docs/observability.md).
 - Add request validation, role/tenant authorization, secrets management, database migrations, and integration tests before production. Tune Opossum thresholds and Consul health checks for the deployment environment.
 - The current metadata filter uses exact equality. Define tenant isolation and allowed metadata fields before accepting untrusted filters.
 - The vector index uses HNSW and assumes all embeddings are 1536 dimensions. If you change embedding models, migrate/rebuild the index and version the cache key.

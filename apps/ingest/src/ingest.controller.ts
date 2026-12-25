@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Logger, NotFoundException, OnModuleInit, Param, Post, Put } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { recordDocumentIndexing } from '../../../libs/common/src/metrics';
 import { database, embedMany, vectorLiteral } from '../../../libs/common/src/search';
 import { withSpan } from '../../../libs/common/src/tracing';
 
@@ -88,6 +89,7 @@ export class IngestController implements OnModuleInit {
           await client.query('COMMIT');
         });
         span.setAttribute('document.id', id);
+        recordDocumentIndexing('create', chunks.length);
         this.logger.log(JSON.stringify({
           event: 'document.indexed',
           operation: 'create',
@@ -132,6 +134,7 @@ export class IngestController implements OnModuleInit {
           await this.insertChunks(client, id, chunks, metadata, embeddings);
           await client.query('COMMIT');
         });
+        recordDocumentIndexing('update', chunks.length);
         this.logger.log(JSON.stringify({
           event: 'document.indexed',
           operation: 'update',

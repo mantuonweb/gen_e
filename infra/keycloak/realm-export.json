@@ -1,6 +1,7 @@
 {
   "realm": "semantic-search",
   "enabled": true,
+  "sslRequired": "none",
   "displayName": "Semantic Search Development",
   "clients": [
     {

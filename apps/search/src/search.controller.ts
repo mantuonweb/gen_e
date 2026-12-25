@@ -2,6 +2,7 @@ import CircuitBreaker = require('opossum');
 import { Controller, Get, Logger, Query, ServiceUnavailableException } from '@nestjs/common';
 import Redis from 'ioredis';
 import { discoverService } from '../../../libs/common/src/consul';
+import { recordSearchMetrics } from '../../../libs/common/src/metrics';
 import { database, embed, vectorLiteral } from '../../../libs/common/src/search';
 import { withSpan } from '../../../libs/common/src/tracing';
 
@@ -118,6 +119,7 @@ export class SearchController {
 
   private setRankingAttributes(span: import('@opentelemetry/api').Span, response: RankedResponse, cached: boolean): void {
     const results = response.results ?? [];
+    recordSearchMetrics(response, cached);
     span.setAttribute('search.cached', cached);
     span.setAttribute('search.result_count', results.length);
     span.setAttribute('search.rrf.top_results', JSON.stringify(results.map(({ id, rrf }, index) => ({ rank: index + 1, id, ...rrf }))));
