@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, NgZone, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -13,7 +13,7 @@ type SearchResult = {
   rrf: { vectorRank: number; lexicalRank: number; vectorContribution: number; lexicalContribution: number; score: number };
 };
 type Evaluation = { pAt5: number; pAt10: number; rAt5: number; rAt10: number; mrr: number; relevantCount: number; evaluatedCount: number };
-type ExistingDocument = { id: string; content: string; metadata: Record<string, unknown>; createdAt: string; chunkCount: number };
+type ExistingDocument = { id: string; content?: string; metadata: Record<string, unknown>; createdAt: string; chunkCount: number };
 
 @Component({
   selector: 'app-root',
@@ -23,7 +23,7 @@ type ExistingDocument = { id: string; content: string; metadata: Record<string, 
   styleUrl: './app.component.css',
 })
 export class AppComponent implements OnInit {
-  activeScreen: 'search' | 'add' | 'update' = 'search';
+  activeScreen: 'search' | 'documents' | 'add' | 'update' = 'search';
   documentInputMode: 'text' | 'pdf' = 'text';
   query = '';
   metadataText = '';
@@ -36,6 +36,7 @@ export class AppComponent implements OnInit {
   selectedDocumentId = '';
   documentsLoading = false;
   results: SearchResult[] = [];
+  searched = false;
   evaluation: Evaluation | null = null;
   loading = false;
   ingesting = false;
@@ -44,7 +45,7 @@ export class AppComponent implements OnInit {
   notice = '';
   username = 'Signing in…';
 
-  constructor(private readonly http: HttpClient, private readonly auth: AuthService) {}
+  constructor(private readonly http: HttpClient, private readonly auth: AuthService, private readonly ngZone: NgZone) {}
 
   async ngOnInit(): Promise<void> {
     try { await this.auth.ready(); this.username = this.auth.username; }
@@ -64,15 +65,26 @@ export class AppComponent implements OnInit {
     await this.refreshDocuments();
   }
 
+  async openDocumentsScreen(): Promise<void> {
+    this.activeScreen = 'documents';
+    this.error = '';
+    await this.refreshDocuments();
+  }
+
   async refreshDocuments(): Promise<void> {
-    this.documentsLoading = true;
+    this.ngZone.run(() => {
+      this.documentsLoading = true;
+      this.error = '';
+    });
     try {
       const headers = await this.auth.authorizationHeaders();
       const response = await firstValueFrom(this.http.get<{ documents: ExistingDocument[] }>('/api/documents', { headers }));
-      this.existingDocuments = response.documents ?? [];
+      this.ngZone.run(() => { this.existingDocuments = response.documents ?? []; });
     } catch (err) {
-      this.error = this.describeError(err);
-    } finally { this.documentsLoading = false; }
+      this.ngZone.run(() => { this.error = this.describeError(err); });
+    } finally {
+      this.ngZone.run(() => { this.documentsLoading = false; });
+    }
   }
 
   async selectExistingDocument(): Promise<void> {
@@ -81,7 +93,7 @@ export class AppComponent implements OnInit {
     try {
       const headers = await this.auth.authorizationHeaders();
       const document = await firstValueFrom(this.http.get<ExistingDocument>(`/api/documents/${encodeURIComponent(this.selectedDocumentId)}`, { headers }));
-      this.documentText = document.content;
+      this.documentText = document.content ?? '';
       this.documentMetadataText = JSON.stringify(document.metadata ?? {}, null, 2);
       this.documentInputMode = 'text';
       this.selectedPdfName = '';
@@ -119,12 +131,17 @@ export class AppComponent implements OnInit {
     try {
       const headers = await this.auth.authorizationHeaders();
       const response = await firstValueFrom(this.http.get<{ results: SearchResult[]; evaluation: Evaluation | null; cached: boolean }>('/api/search', { params, headers }));
-      this.results = response.results ?? [];
-      this.evaluation = response.evaluation ?? null;
-      this.cached = response.cached ?? false;
+      this.ngZone.run(() => {
+        this.results = response.results ?? [];
+        this.searched = true;
+        this.evaluation = response.evaluation ?? null;
+        this.cached = response.cached ?? false;
+      });
     } catch (err) {
-      this.error = this.describeError(err);
-    } finally { this.loading = false; }
+      this.ngZone.run(() => { this.error = this.describeError(err); });
+    } finally {
+      this.ngZone.run(() => { this.loading = false; });
+    }
   }
 
   async selectPdf(event: Event): Promise<void> {
@@ -196,6 +213,9 @@ export class AppComponent implements OnInit {
 
   formatMetric(value: number): string { return `${(value * 100).toFixed(1)}%`; }
   formatScore(value: number): string { return Number(value).toFixed(5); }
+  formatMetadataValue(value: unknown): string {
+    return typeof value === 'string' ? value : JSON.stringify(value) ?? '';
+  }
   private describeError(error: unknown): string {
     if (typeof error === 'object' && error !== null && 'error' in error) {
       const detail = (error as { error?: { message?: string } | string }).error;

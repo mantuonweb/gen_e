@@ -1,6 +1,7 @@
-import CircuitBreaker from 'opossum';
+import CircuitBreaker = require('opossum');
 import { Body, Controller, Get, Logger, Param, Post, Put, Query, ServiceUnavailableException } from '@nestjs/common';
 import { discoverService } from '../../../libs/common/src/consul';
+import { withSpan } from '../../../libs/common/src/tracing';
 
 @Controller()
 export class GatewayController {
@@ -54,11 +55,17 @@ export class GatewayController {
   }
 
   private async forward(service: string, fallback: string, path: string, init?: RequestInit) {
-    try {
-      const base = await discoverService(service, fallback);
-      return await this.downstreamBreaker.fire(`${base}${path}`, init);
-    } catch {
-      throw new ServiceUnavailableException(`Downstream service '${service}' is unavailable`);
-    }
+    return withSpan('gateway.forward', {
+      'downstream.service': service,
+      'http.request.method': init?.method ?? 'GET',
+      'http.route': path.split('?')[0],
+    }, async () => {
+      try {
+        const base = await discoverService(service, fallback);
+        return await this.downstreamBreaker.fire(`${base}${path}`, init);
+      } catch {
+        throw new ServiceUnavailableException(`Downstream service '${service}' is unavailable`);
+      }
+    });
   }
 }

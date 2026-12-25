@@ -1,3 +1,4 @@
+import '../../../libs/common/src/instrumentation';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { registerWithConsul } from '../../../libs/common/src/consul';

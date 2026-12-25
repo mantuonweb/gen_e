@@ -33,7 +33,9 @@ services:
   auth:
     build: .
     command: npm run start:dev:auth
-    environment: *app-env
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: auth
     depends_on: [consul, keycloak]
     restart: unless-stopped
 
@@ -43,6 +45,7 @@ services:
     ports: ["3001:3001"]
     environment:
       <<: *app-env
+      OTEL_SERVICE_NAME: ingest
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
     depends_on: [postgres, consul]
@@ -54,6 +57,8 @@ services:
     ports: ["3002:3002"]
     environment:
       <<: *app-env
+      OTEL_SERVICE_NAME: search
+      MIN_SEARCH_SIMILARITY: ${MIN_SEARCH_SIMILARITY:-0.2}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
     depends_on: [postgres, redis, grounding, reranking, consul]
@@ -62,7 +67,9 @@ services:
   grounding:
     build: .
     command: npm run start:dev:grounding
-    environment: *app-env
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: grounding
     ports: ["3003:3003"]
     depends_on: [consul]
     restart: unless-stopped
@@ -70,7 +77,9 @@ services:
   reranking:
     build: .
     command: npm run start:dev:reranking
-    environment: *app-env
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: reranking
     ports: ["3004:3004"]
     depends_on: [consul]
     restart: unless-stopped

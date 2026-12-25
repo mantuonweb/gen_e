@@ -7,10 +7,12 @@
     "build": "ng build"
   },
   "dependencies": {
+    "@angular/cdk": "^20.2.14",
     "@angular/common": "^20.3.0",
     "@angular/compiler": "^20.3.0",
     "@angular/core": "^20.3.0",
     "@angular/forms": "^20.3.0",
+    "@angular/material": "^20.2.14",
     "@angular/platform-browser": "^20.3.0",
     "keycloak-js": "^26.2.5",
     "pdfjs-dist": "^6.5.438",

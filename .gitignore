@@ -3,3 +3,4 @@ dist/
 .angular/
 .env
 *.log
+apps/web/.angular/cache/20.3.43/semantic-search-web/angular-compiler.db-lock

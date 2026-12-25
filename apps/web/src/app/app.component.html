@@ -13,6 +13,9 @@
       <button class="sidebar-link" type="button" [class.active]="activeScreen === 'search'" [attr.aria-current]="activeScreen === 'search' ? 'page' : null" (click)="activeScreen = 'search'">
         <span class="sidebar-icon" aria-hidden="true">⌕</span><span>Search</span>
       </button>
+      <button class="sidebar-link" type="button" [class.active]="activeScreen === 'documents'" [attr.aria-current]="activeScreen === 'documents' ? 'page' : null" (click)="openDocumentsScreen()">
+        <span class="sidebar-icon" aria-hidden="true">▤</span><span>Documents</span>
+      </button>
       <button class="sidebar-link" type="button" [class.active]="activeScreen === 'add'" [attr.aria-current]="activeScreen === 'add' ? 'page' : null" (click)="openAddScreen()">
         <span class="sidebar-icon" aria-hidden="true">＋</span><span>Add document</span>
       </button>
@@ -22,9 +25,9 @@
     </aside>
     <div class="main-content">
     <section class="intro">
-      <div class="eyebrow"><span class="eyebrow-line"></span> SEARCH STUDIO <span class="eyebrow-line"></span></div>
-      <h1>Find the signal<span>.</span></h1>
-      <p>Explore your indexed knowledge with semantic retrieval, metadata grounding, and reciprocal rank fusion.</p>
+      <div class="eyebrow"><span class="eyebrow-line"></span> {{ activeScreen === 'documents' ? 'DOCUMENT LIBRARY' : 'SEARCH STUDIO' }} <span class="eyebrow-line"></span></div>
+      <h1>{{ activeScreen === 'documents' ? 'Your documents' : 'Find the signal' }}<span>.</span></h1>
+      <p>{{ activeScreen === 'documents' ? 'Browse indexed documents and their metadata.' : 'Explore your indexed knowledge with semantic retrieval, metadata grounding, and reciprocal rank fusion.' }}</p>
     </section>
 
     <section class="workspace" *ngIf="activeScreen === 'search'">
@@ -55,7 +58,38 @@
       </div>
     </section>
 
-    <section class="ingest-screen panel" *ngIf="activeScreen !== 'search'">
+    <section class="documents-section" *ngIf="activeScreen === 'documents'">
+      <div class="results-header">
+        <div><div class="eyebrow left">LIBRARY</div><h2>Indexed documents <span class="result-count">{{ existingDocuments.length }}</span></h2></div>
+        <button class="new-document-button" type="button" [disabled]="documentsLoading" (click)="refreshDocuments()">{{ documentsLoading ? 'Refreshing…' : 'Refresh' }}</button>
+      </div>
+      <p *ngIf="error" class="alert error" role="alert"><span>!</span>{{ error }}</p>
+      <div *ngIf="documentsLoading" class="empty-state" role="status"><strong>Loading documents…</strong></div>
+      <div *ngIf="!documentsLoading && !error && !existingDocuments.length" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">▤</div><strong>No documents yet</strong><span>Add a document to see it in your library.</span>
+      </div>
+      <div *ngIf="!documentsLoading && existingDocuments.length" class="document-list">
+        <article class="document-card" *ngFor="let document of existingDocuments; let i = index">
+          <div class="result-index">{{ (i + 1).toString().padStart(2, '0') }}</div>
+          <div class="document-body">
+            <div class="document-topline">
+              <span class="result-label">DOCUMENT</span>
+              <span class="document-id">{{ document.id }}</span>
+            </div>
+            <div class="document-details">
+              <span>Added {{ document.createdAt | date: 'medium' }}</span>
+              <span>{{ document.chunkCount }} {{ document.chunkCount === 1 ? 'chunk' : 'chunks' }}</span>
+            </div>
+            <div class="metadata-tags" *ngIf="document.metadata && (document.metadata | keyvalue).length; else noMetadata">
+              <span *ngFor="let item of document.metadata | keyvalue"><strong>{{ item.key }}:</strong> {{ formatMetadataValue(item.value) }}</span>
+            </div>
+            <ng-template #noMetadata><div class="document-no-metadata">No metadata</div></ng-template>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="ingest-screen panel" *ngIf="activeScreen === 'add' || activeScreen === 'update'">
       <div class="panel-heading">
         <div><span class="step">01</span><h2>{{ activeScreen === 'update' ? (selectedDocumentId ? 'Update document' : 'Choose a document') : 'Add a document' }}</h2></div>
         <span class="micro-label">{{ activeScreen === 'update' ? 'UPDATE + RE-INDEX' : 'INGEST' }}</span>
@@ -130,7 +164,7 @@
         </article>
       </div>
       <ng-template #emptyState>
-        <div class="empty-state"><div class="empty-icon">⌕</div><strong>Your results will appear here</strong><span>Run a search above, or index a document to get started.</span></div>
+        <div class="empty-state"><div class="empty-icon">⌕</div><strong>{{ searched ? 'No confident matches' : 'Your results will appear here' }}</strong><span>{{ searched ? 'Try another query or index more relevant content.' : 'Run a search above, or index a document to get started.' }}</span></div>
       </ng-template>
     </section>
     </div>

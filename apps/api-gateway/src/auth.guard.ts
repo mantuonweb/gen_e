@@ -1,4 +1,4 @@
-import CircuitBreaker from 'opossum';
+import CircuitBreaker = require('opossum');
 import { CanActivate, ExecutionContext, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { discoverService } from '../../../libs/common/src/consul';
