@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"outDir":"../../dist/apps/api-gateway","baseUrl":"../../"},"include":["src/**/*.ts","../../libs/**/*.ts"]}

@@ -1,0 +1,11 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { registerWithConsul } from '../../../libs/common/src/consul';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const port = Number(process.env.PORT ?? 3002);
+  await app.listen(port, '0.0.0.0');
+  await registerWithConsul('search', port).catch((error: unknown) => console.error('Consul registration failed', error));
+}
+bootstrap();

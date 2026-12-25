@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"outDir":"../../dist/apps/auth","baseUrl":"../../"},"include":["src/**/*.ts","../../libs/**/*.ts"]}

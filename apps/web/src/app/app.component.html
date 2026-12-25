@@ -1,0 +1,139 @@
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Semantics home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>semantics<span class="brand-dot">.</span></span>
+    </a>
+    <div class="top-meta"><span class="live-dot"></span><span>{{ username }}</span><span class="meta-divider"></span> VECTOR + RRF <button class="logout-button" type="button" (click)="logout()">SIGN OUT</button></div>
+  </header>
+
+  <main class="app-layout">
+    <aside class="sidebar" aria-label="Main navigation">
+      <span class="sidebar-label">WORKSPACE</span>
+      <button class="sidebar-link" type="button" [class.active]="activeScreen === 'search'" [attr.aria-current]="activeScreen === 'search' ? 'page' : null" (click)="activeScreen = 'search'">
+        <span class="sidebar-icon" aria-hidden="true">⌕</span><span>Search</span>
+      </button>
+      <button class="sidebar-link" type="button" [class.active]="activeScreen === 'add'" [attr.aria-current]="activeScreen === 'add' ? 'page' : null" (click)="openAddScreen()">
+        <span class="sidebar-icon" aria-hidden="true">＋</span><span>Add document</span>
+      </button>
+      <button class="sidebar-link" type="button" [class.active]="activeScreen === 'update'" [attr.aria-current]="activeScreen === 'update' ? 'page' : null" (click)="openUpdateScreen()">
+        <span class="sidebar-icon" aria-hidden="true">↻</span><span>Update document</span>
+      </button>
+    </aside>
+    <div class="main-content">
+    <section class="intro">
+      <div class="eyebrow"><span class="eyebrow-line"></span> SEARCH STUDIO <span class="eyebrow-line"></span></div>
+      <h1>Find the signal<span>.</span></h1>
+      <p>Explore your indexed knowledge with semantic retrieval, metadata grounding, and reciprocal rank fusion.</p>
+    </section>
+
+    <section class="workspace" *ngIf="activeScreen === 'search'">
+      <div class="search-panel panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>Search your knowledge</h2></div>
+          <span class="micro-label">RETRIEVAL</span>
+        </div>
+        <form (ngSubmit)="search()">
+          <label for="query">QUERY</label>
+          <div class="query-row">
+            <input id="query" name="query" [(ngModel)]="query" placeholder="What would you like to find?" autocomplete="off">
+            <button class="search-button" type="submit" [disabled]="loading">{{ loading ? 'Searching…' : 'Search' }} <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label for="metadata">METADATA FILTER <span class="optional">OPTIONAL JSON</span></label>
+              <input id="metadata" name="metadata" [(ngModel)]="metadataText" placeholder='{"source":"manual"}'>
+            </div>
+            <div class="field-group">
+              <label for="relevant">RELEVANT DOCUMENT IDS <span class="optional">FOR EVALUATION</span></label>
+              <input id="relevant" name="relevantIds" [(ngModel)]="relevantIdsText" placeholder="UUIDs, comma or space separated">
+            </div>
+          </div>
+        </form>
+        <div *ngIf="error && activeScreen === 'search'" class="alert error" role="alert"><span>!</span>{{ error }}</div>
+        <div *ngIf="notice && activeScreen === 'search'" class="alert success" role="status"><span>✓</span>{{ notice }}</div>
+      </div>
+    </section>
+
+    <section class="ingest-screen panel" *ngIf="activeScreen !== 'search'">
+      <div class="panel-heading">
+        <div><span class="step">01</span><h2>{{ activeScreen === 'update' ? (selectedDocumentId ? 'Update document' : 'Choose a document') : 'Add a document' }}</h2></div>
+        <span class="micro-label">{{ activeScreen === 'update' ? 'UPDATE + RE-INDEX' : 'INGEST' }}</span>
+      </div>
+      <div class="existing-picker" *ngIf="activeScreen === 'update'">
+        <label for="existing-document">DOCUMENT TO UPDATE <span class="optional">SELECT A DOCUMENT</span></label>
+        <div class="existing-picker-row">
+          <select id="existing-document" name="existingDocument" [(ngModel)]="selectedDocumentId" (change)="selectExistingDocument()">
+            <option value="">Choose a document…</option>
+            <option *ngFor="let document of existingDocuments" [value]="document.id">{{ document.id }} · {{ document.chunkCount }} chunks</option>
+          </select>
+          <button class="new-document-button" type="button" (click)="openAddScreen()">Add new</button>
+        </div>
+        <p *ngIf="documentsLoading" class="file-status" role="status">Loading documents…</p>
+      </div>
+      <p class="screen-description">{{ activeScreen === 'update' ? 'Choose a document, edit its text or metadata, and re-index its chunks.' : 'Add plain text or extract selectable text from a PDF, then index it for search.' }}</p>
+      <div class="source-toggle" role="group" aria-label="Document source">
+        <button type="button" [class.active]="documentInputMode === 'text'" (click)="documentInputMode = 'text'">Paste text</button>
+        <button type="button" [class.active]="documentInputMode === 'pdf'" (click)="documentInputMode = 'pdf'">Upload PDF</button>
+      </div>
+      <form (ngSubmit)="ingest()">
+        <ng-container *ngIf="documentInputMode === 'text'; else pdfInput">
+          <label for="doc-content">DOCUMENT TEXT</label>
+          <textarea id="doc-content" name="documentText" [(ngModel)]="documentText" [disabled]="activeScreen === 'update' && !selectedDocumentId" rows="10" placeholder="Paste the text you want to make searchable…"></textarea>
+        </ng-container>
+        <ng-template #pdfInput>
+          <label for="pdf-file">PDF FILE <span class="optional">MAX 20 MB · TEXT-BASED PDFS</span></label>
+          <input id="pdf-file" class="file-input" type="file" accept="application/pdf,.pdf" [disabled]="activeScreen === 'update' && !selectedDocumentId" (change)="selectPdf($event)">
+          <p *ngIf="selectedPdfName" class="file-status">Selected: {{ selectedPdfName }}</p>
+          <p *ngIf="pdfLoading" class="file-status" role="status">Extracting PDF text…</p>
+          <label *ngIf="documentText" for="pdf-preview">EXTRACTED TEXT <span class="optional">EDITABLE</span></label>
+          <textarea *ngIf="documentText" id="pdf-preview" name="documentText" [(ngModel)]="documentText" [disabled]="activeScreen === 'update' && !selectedDocumentId" rows="10" aria-label="Extracted PDF text"></textarea>
+        </ng-template>
+        <label for="doc-meta">METADATA <span class="optional">JSON</span></label>
+        <textarea id="doc-meta" class="metadata-input" name="documentMetadataText" [(ngModel)]="documentMetadataText" [disabled]="activeScreen === 'update' && !selectedDocumentId" rows="3" spellcheck="false"></textarea>
+        <button class="ingest-button" type="submit" [disabled]="ingesting || pdfLoading || (activeScreen === 'update' && !selectedDocumentId)">{{ ingesting ? (activeScreen === 'update' ? 'Updating…' : 'Indexing…') : (activeScreen === 'update' ? 'Update document' : 'Index document') }} <span aria-hidden="true">＋</span></button>
+      </form>
+      <div *ngIf="error" class="alert error" role="alert"><span>!</span>{{ error }}</div>
+      <div *ngIf="notice" class="alert success" role="status"><span>✓</span>{{ notice }}</div>
+      <p class="privacy-note"><span aria-hidden="true">↳</span> Text is embedded and stored in your local stack. PDF extraction runs in your browser.</p>
+    </section>
+
+    <section class="results-section" *ngIf="activeScreen === 'search'" aria-live="polite">
+      <div class="results-header">
+        <div><div class="eyebrow left">OUTPUT</div><h2>Search results <span *ngIf="results.length" class="result-count">{{ results.length }}</span></h2></div>
+        <span *ngIf="results.length" class="cache-pill"><span class="live-dot"></span>{{ cached ? 'REDIS CACHE' : 'FRESH RETRIEVAL' }}</span>
+      </div>
+
+      <div *ngIf="evaluation" class="metrics-grid">
+        <div class="metric-card"><span>P@5</span><strong>{{ formatMetric(evaluation.pAt5) }}</strong><small>precision · top 5</small></div>
+        <div class="metric-card"><span>P@10</span><strong>{{ formatMetric(evaluation.pAt10) }}</strong><small>precision · top 10</small></div>
+        <div class="metric-card"><span>R@5</span><strong>{{ formatMetric(evaluation.rAt5) }}</strong><small>recall · top 5</small></div>
+        <div class="metric-card"><span>R@10</span><strong>{{ formatMetric(evaluation.rAt10) }}</strong><small>recall · top 10</small></div>
+        <div class="metric-card mrr-card"><span>MRR</span><strong>{{ evaluation.mrr.toFixed(3) }}</strong><small>first relevant rank</small></div>
+        <div class="metric-context">Evaluated against <strong>{{ evaluation.relevantCount }}</strong> relevant IDs<br>across <strong>{{ evaluation.evaluatedCount }}</strong> returned results.</div>
+      </div>
+
+      <div *ngIf="results.length; else emptyState" class="result-list">
+        <article class="result-card" *ngFor="let result of results; let i = index">
+          <div class="result-index">{{ (i + 1).toString().padStart(2, '0') }}</div>
+          <div class="result-body">
+            <div class="result-topline"><span class="result-label">FUSED RESULT</span><span class="result-id">{{ result.id }}</span></div>
+            <p>{{ result.content }}</p>
+            <div class="result-bottom">
+              <div class="rrf-tags"><span>VECTOR #{{ result.rrf.vectorRank }}</span><span>LEXICAL #{{ result.rrf.lexicalRank }}</span></div>
+              <div class="score"><span>RRF SCORE</span><strong>{{ formatScore(result.rrf.score) }}</strong></div>
+            </div>
+            <div class="metadata-tags" *ngIf="result.metadata && (result.metadata | keyvalue).length">
+              <span *ngFor="let item of result.metadata | keyvalue">{{ item.key }}: {{ item.value }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+      <ng-template #emptyState>
+        <div class="empty-state"><div class="empty-icon">⌕</div><strong>Your results will appear here</strong><span>Run a search above, or index a document to get started.</span></div>
+      </ng-template>
+    </section>
+    </div>
+  </main>
+  <footer><span>SEMANTIC SEARCH PLATFORM</span><span>LOCAL DEVELOPMENT · NESTJS + ANGULAR</span></footer>
+</div>

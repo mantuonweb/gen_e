@@ -1,0 +1,181 @@
+services:
+  api-gateway:
+    build: .
+    command: npm run start:dev:gateway
+    environment: &app-env
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:app@postgres:5432/semantic_search
+      REDIS_URL: redis://redis:6379
+      INGEST_URL: http://ingest:3001
+      SEARCH_URL: http://search:3002
+      GROUNDING_URL: http://grounding:3003
+      RERANKING_URL: http://reranking:3004
+      AUTH_URL: http://auth:3005
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/semantic-search
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/semantic-search/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: semantic-search-api
+      OTEL_SERVICE_NAME: api-gateway
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      CONSUL_HTTP_ADDR: http://consul:8500
+      RATE_LIMIT_POINTS: ${RATE_LIMIT_POINTS:-60}
+      RATE_LIMIT_DURATION_SECONDS: ${RATE_LIMIT_DURATION_SECONDS:-60}
+      RATE_LIMIT_BLOCK_SECONDS: ${RATE_LIMIT_BLOCK_SECONDS:-60}
+    ports: ["3000:3000"]
+    depends_on: [postgres, redis, ingest, search, auth, consul]
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    ports: ["4200:4200"]
+    depends_on: [api-gateway, keycloak]
+    restart: unless-stopped
+
+  auth:
+    build: .
+    command: npm run start:dev:auth
+    environment: *app-env
+    depends_on: [consul, keycloak]
+    restart: unless-stopped
+
+  ingest:
+    build: .
+    command: npm run start:dev:ingest
+    ports: ["3001:3001"]
+    environment:
+      <<: *app-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+    depends_on: [postgres, consul]
+    restart: unless-stopped
+
+  search:
+    build: .
+    command: npm run start:dev:search
+    ports: ["3002:3002"]
+    environment:
+      <<: *app-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+    depends_on: [postgres, redis, grounding, reranking, consul]
+    restart: unless-stopped
+
+  grounding:
+    build: .
+    command: npm run start:dev:grounding
+    environment: *app-env
+    ports: ["3003:3003"]
+    depends_on: [consul]
+    restart: unless-stopped
+
+  reranking:
+    build: .
+    command: npm run start:dev:reranking
+    environment: *app-env
+    ports: ["3004:3004"]
+    depends_on: [consul]
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: semantic_search
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports: ["5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data", "./infra/postgres/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro"]
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d semantic_search"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  consul:
+    image: hashicorp/consul:1.20
+    command: ["agent", "-dev", "-client=0.0.0.0", "-ui"]
+    ports: ["8500:8500"]
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_STRICT: "false"
+    ports: ["8080:8080"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes: ["./infra/otel/collector.yaml:/etc/otelcol-contrib/config.yaml:ro"]
+    ports: ["4317:4317", "4318:4318", "8889:8889"]
+    depends_on: [tempo, loki]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes: ["./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "prometheus-data:/prometheus"]
+    ports: ["9090:9090"]
+
+  loki:
+    image: grafana/loki:3.2.1
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["3100:3100"]
+    volumes: ["loki-data:/loki"]
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes: ["./infra/tempo/tempo.yaml:/etc/tempo.yaml:ro"]
+    ports: ["3200:3200"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes: ["./infra/grafana/provisioning:/etc/grafana/provisioning:ro", "grafana-data:/var/lib/grafana"]
+    ports: ["3005:3000"]
+    depends_on: [prometheus, loki, tempo]
+
+volumes:
+  postgres-data:
+  keycloak-data:
+  loki-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:

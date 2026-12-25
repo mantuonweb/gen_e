@@ -1,0 +1,48 @@
+{
+  "name": "semantic-search-platform",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build api-gateway && nest build ingest && nest build search && nest build grounding && nest build reranking && nest build auth",
+    "start:gateway": "nest start api-gateway",
+    "start:ingest": "nest start ingest",
+    "start:search": "nest start search",
+    "start:grounding": "nest start grounding",
+    "start:reranking": "nest start reranking",
+    "start:auth": "nest start auth",
+    "start:dev:gateway": "nest start api-gateway --watch",
+    "start:dev:ingest": "nest start ingest --watch",
+    "start:dev:search": "nest start search --watch",
+    "start:dev:grounding": "nest start grounding --watch",
+    "start:dev:reranking": "nest start reranking --watch",
+    "start:dev:auth": "nest start auth --watch"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/terminus": "^11.0.0",
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.57.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.57.0",
+    "@opentelemetry/sdk-node": "^0.57.0",
+    "ioredis": "^5.4.2",
+    "jose": "^6.3.1",
+    "openai": "^7.82.1",
+    "opossum": "^10.0.0",
+    "pg": "^8.13.1",
+    "rate-limiter-flexible": "^11.9.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/schematics": "^11.0.0",
+    "@nestjs/testing": "^11.0.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "@types/opossum": "^8.1.9",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.2"
+  }
+}

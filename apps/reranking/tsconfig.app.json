@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"outDir":"../../dist/apps/reranking","baseUrl":"../../"},"include":["src/**/*.ts","../../libs/**/*.ts"]}

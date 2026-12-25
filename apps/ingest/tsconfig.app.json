@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"outDir":"../../dist/apps/ingest","baseUrl":"../../"},"include":["src/**/*.ts","../../libs/**/*.ts"]}
